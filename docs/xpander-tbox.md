@@ -36,4 +36,6 @@
 
 บน macOS ใช้ JDK 17, Android SDK Platform 35 และ Build Tools 35.0.0 แล้วรัน `tools/build.sh` บน Windows ใช้ `0-setup.cmd` และ `2-build.cmd` ไฟล์ออกที่ `dist/carops-launcher.apk` และใช้ package ID `io.github.ppwnr88.carops.xpander` เก็บไฟล์ลงนามใน `keys/` ไว้สำหรับอัปเดตในอนาคต
 
+โมเดล Cross HEV 2026 ใช้ภาพรถจริงมุมหน้า ด้านข้าง และด้านท้ายเป็นข้อมูลอ้างอิง รูปกระจัง กันชน ไฟท้าย และเส้นกระจกยึดตาม [หน้าออกแบบของ Mitsubishi Motors Thailand](https://www.mitsubishi-motors.co.th/th/cars/xpandercrosshev/design) และ [ภาพรถสามส่วนด้านท้าย](https://www.headlightmag.com/official-price-mitsubishi-xpander-cross-hev-minorchange-2025/)
+
 โมเดลภายนอกสร้างใน Blender ด้วย `tools/xpander-models.py` แอปใช้เมชสำหรับดูรอบคันและภาพเรนเดอร์จากโมเดลเดียวกัน 31 มุมต่อชุดสำหรับธีมถนน สร้างใหม่โดยรัน `blender -b -P tools/xpander-models.py -- /path/to/output` แล้วรัน `python3 tools/pack-xpander-models.py /path/to/output` ในสภาพแวดล้อม Python ที่มี Pillow

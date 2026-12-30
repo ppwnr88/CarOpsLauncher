@@ -14,7 +14,7 @@ from mathutils import Vector
 
 # Color, exterior family, black roof, hybrid trim, smoked lamps, lower aero kit.
 MODELS = {
-    "cross-2026": ("65747D", "cross", False, True, True, False),
+    "cross-2026": ("50555A", "cross", False, True, True, False),
     "hev-2026": ("AEB8C1", "standard", False, True, True, False),
     "cross-play": ("606752", "cross", True, True, True, False),
     "hev-play": ("E5E7EB", "standard", True, True, True, True),
@@ -53,6 +53,7 @@ class Car:
     def __init__(self, name, spec):
         color, family, black_roof, hybrid, smoked, aero = spec
         self.name = name
+        self.cross_2026 = name == "cross-2026"
         self.collection = bpy.data.collections.new(name)
         bpy.context.scene.collection.children.link(self.collection)
         self.cross = "cross" in family
@@ -72,7 +73,13 @@ class Car:
         self.lens = material(
             "Taillamp lenses", "402932" if smoked else "96212D", 0.38, 0.27
         )
-        self.red = material("LED running lights", "FF3645", 0.18, 0.26, 0.65)
+        self.red = material(
+            "LED running lights",
+            "B52B37" if self.cross_2026 else "FF3645",
+            0.18,
+            0.26,
+            0.12 if self.cross_2026 else 0.65,
+        )
         self.reflector = material("Rear reflectors", "BA3035", 0.19, 0.29, 0.08)
         self.blue = material("Hybrid accent", "365E83", 0.38, 0.32)
         self.axles = (-1.345, 1.425)
@@ -248,7 +255,25 @@ class Car:
                     )
                     for a in [i * math.pi / 18 for i in range(19)]
                 ]
-                if self.cross:
+                if self.cross_2026:
+                    outer = [
+                        (
+                            side * (self.width + 0.046 - 0.058 * abs(math.cos(a)) ** 3),
+                            axle + (radius + 0.069) * math.cos(a),
+                            self.ground + (radius + 0.062) * math.sin(a),
+                        )
+                        for a in [i * math.pi / 18 for i in range(19)]
+                    ]
+                    profile = [
+                        (side * (self.width + 0.033), y, z) for _, y, z in points
+                    ]
+                    self.panel(
+                        "Cross wheel arch molding",
+                        profile + list(reversed(outer)),
+                        self.trim,
+                        0.024,
+                    )
+                elif self.cross:
                     self.strip("Wheel arch cladding", points, 0.025, self.trim)
                 else:
                     self.strip("Wheel arch edge", points, 0.012, self.body)
@@ -281,6 +306,19 @@ class Car:
             (2.095, 0.707, 1.203, 0.593, 1.614),
             (2.20, 0.696, 1.195, 0.589, 1.533),
         ]
+        if self.cross_2026:
+            cabin = [
+                (-1.09, 0.72, 1.151, 0.62, 1.193),
+                (-0.95, 0.738, 1.165, 0.61, 1.217),
+                (-0.46, 0.746, 1.175, 0.631, 1.489),
+                (-0.065, 0.750, 1.184, 0.640, 1.671),
+                (0.205, 0.750, 1.186, 0.648, 1.705),
+                (1.08, 0.751, 1.195, 0.652, 1.712),
+                (1.70, 0.735, 1.206, 0.633, 1.683),
+                (1.96, 0.704, 1.218, 0.597, 1.625),
+                (2.095, 0.691, 1.211, 0.584, 1.52),
+                (2.165, 0.686, 1.205, 0.579, 1.382),
+            ]
         shell = self.loft(
             "Glazed passenger cabin",
             [(y, outline(w, z, roof_w, roof_z)) for y, w, z, roof_w, roof_z in cabin],
@@ -292,7 +330,7 @@ class Car:
         for i in range(len(cabin) - 1):
             for col in (3, 4, 5, 6):
                 index = 1 + i * 10 + col
-                if 1 <= i <= 6:
+                if (3 if self.cross_2026 else 1) <= i <= 6:
                     shell.data.polygons[index].material_index = roof_index
         shell.data.polygons[-1].material_index = roof_index + 1
         # A slanted screen gives the separate windshield and hatch relative to the tall side glass.
@@ -308,6 +346,9 @@ class Car:
             0.008,
         )
         for side in (-1, 1):
+            if self.cross_2026:
+                self.cross_window(side)
+                continue
             self.strip(
                 "Bright window belt",
                 [
@@ -360,7 +401,11 @@ class Car:
                     self.silver,
                 )
         self.box(
-            "Rear spoiler", (0, 2.006, 1.653), (1.332, 0.301, 0.072), self.roof, 0.032
+            "Rear spoiler",
+            (0, 1.995, 1.638) if self.cross_2026 else (0, 2.006, 1.653),
+            (1.332, 0.301, 0.072),
+            self.pillar if self.cross_2026 else self.roof,
+            0.032,
         )
         self.box(
             "High brake lamp", (0, 2.162, 1.645), (0.42, 0.012, 0.031), self.red, 0.009
@@ -371,8 +416,105 @@ class Car:
             0.012,
             self.pillar,
         )
-        self.box(
-            "Antenna housing", (0, 1.44, 1.762), (0.067, 0.16, 0.079), self.roof, 0.026
+        if self.cross_2026:
+            fin = [
+                (x, y, z)
+                for x in (-0.034, 0.034)
+                for y, z in [
+                    (1.37, 1.706),
+                    (1.54, 1.702),
+                    (1.506, 1.789),
+                    (1.47, 1.794),
+                ]
+            ]
+            self.soften(
+                self.mesh(
+                    "Shark fin",
+                    fin,
+                    [
+                        (0, 1, 2, 3),
+                        (7, 6, 5, 4),
+                        (0, 4, 5, 1),
+                        (1, 5, 6, 2),
+                        (2, 6, 7, 3),
+                        (3, 7, 4, 0),
+                    ],
+                    self.pillar,
+                ),
+                0.011,
+            )
+        else:
+            self.box(
+                "Antenna housing",
+                (0, 1.44, 1.762),
+                (0.067, 0.16, 0.079),
+                self.roof,
+                0.026,
+            )
+
+    def cross_window(self, side):
+        def points(profile):
+            return [(side * x, y, z) for x, y, z in profile]
+
+        belt = [
+            (0.739, -0.946, 1.194),
+            (0.763, -0.525, 1.218),
+            (0.767, 0.54, 1.223),
+            (0.768, 1.47, 1.231),
+            (0.748, 1.66, 1.268),
+            (0.719, 1.82, 1.405),
+            (0.680, 1.96, 1.498),
+        ]
+        self.strip("Rising bright window surround", points(belt), 0.010, self.rim)
+        self.panel(
+            "Rear quarter window kick-up",
+            points(
+                [
+                    (0.768, 1.47, 1.213),
+                    (0.749, 1.65, 1.262),
+                    (0.721, 1.83, 1.415),
+                    (0.683, 1.99, 1.493),
+                    (0.688, 2.075, 1.247),
+                    (0.753, 1.67, 1.207),
+                ]
+            ),
+            self.pillar,
+            0.020,
+        )
+        for y, top in ((0.20, 0.28), (1.17, 1.32)):
+            self.panel(
+                "Window pillar",
+                points(
+                    [
+                        (0.768, y - 0.035, 1.206),
+                        (0.768, y + 0.036, 1.208),
+                        (0.691, top + 0.042, 1.664),
+                        (0.691, top - 0.035, 1.667),
+                    ]
+                ),
+                self.pillar,
+                0.015,
+            )
+        self.strip(
+            "Raked windshield pillar",
+            points(
+                [(0.748, -0.967, 1.204), (0.700, -0.478, 1.491), (0.645, -0.066, 1.673)]
+            ),
+            0.025,
+            self.body,
+        )
+        self.strip(
+            "Matte roof rails",
+            points(
+                [
+                    (0.482, 0.016, 1.677),
+                    (0.491, 0.20, 1.746),
+                    (0.498, 1.55, 1.741),
+                    (0.487, 1.78, 1.686),
+                ]
+            ),
+            0.034,
+            self.pillar,
         )
 
     def wheel_band(self, center, side, name, rings, mat, segments=40):
@@ -500,7 +642,7 @@ class Car:
                     ]
                 ),
                 0.008,
-                self.silver if self.cross else self.body,
+                self.silver if self.cross and not self.cross_2026 else self.body,
             )
             for y in (-0.87, 0.23, 1.12):
                 self.strip(
@@ -539,7 +681,7 @@ class Car:
                     ]
                 ),
                 0.015,
-                self.silver if self.cross else self.body,
+                self.silver if self.cross and not self.cross_2026 else self.body,
             )
             for y, z in ((-0.15, 1.083), (0.77, 1.11)):
                 self.box(
@@ -584,8 +726,393 @@ class Car:
                 0.007,
                 self.dr,
             )
-        self.front()
-        self.rear(hybrid, aero)
+        if self.cross_2026:
+            self.cross_front()
+            self.cross_rear()
+        else:
+            self.front()
+            self.rear(hybrid, aero)
+
+    def cross_front(self):
+        def face(name, profile, mat, depth=0):
+            points = [
+                (x, -2.299 + max(0, abs(x) - 0.53) * 0.35 - depth, z)
+                for x, z in profile
+            ]
+            return self.panel(name, points, mat, 0.015)
+
+        face(
+            "Inset grille opening",
+            [
+                (-0.53, 0.995),
+                (-0.48, 1.043),
+                (0.48, 1.043),
+                (0.53, 0.995),
+                (0.536, 0.729),
+                (-0.536, 0.729),
+            ],
+            self.pillar,
+        )
+        for row in range(4):
+            z = 1.004 - row * 0.073
+            for i in range(4):
+                x = -0.395 + i * 0.252 + (0.055 if row % 2 else 0)
+                w = 0.164 if i in (0, 3) else 0.191
+                face(
+                    "Grille accent segment",
+                    [
+                        (x - w / 2, z - 0.014),
+                        (x - w / 2 - 0.023, z + 0.019),
+                        (x + w / 2 + 0.023, z + 0.019),
+                        (x + w / 2, z - 0.014),
+                    ],
+                    self.rim,
+                    0.018,
+                )
+                face(
+                    "Grille bright insert",
+                    [
+                        (x - w / 2 + 0.012, z - 0.008),
+                        (x - w / 2 + 0.012, z + 0.003),
+                        (x + w / 2 - 0.012, z + 0.003),
+                        (x + w / 2 - 0.012, z - 0.008),
+                    ],
+                    self.silver,
+                    0.023,
+                )
+        face(
+            "Lower central intake",
+            [(-0.414, 0.691), (0.414, 0.691), (0.397, 0.422), (-0.397, 0.422)],
+            self.pillar,
+            0.011,
+        )
+        for z in (0.465, 0.513, 0.558):
+            self.strip(
+                "Lower intake fin",
+                [(-0.38, -2.316, z), (0, -2.333, z), (0.38, -2.316, z)],
+                0.009,
+                self.trim,
+            )
+        face(
+            "Registration plate",
+            [(-0.206, 0.670), (0.206, 0.670), (0.206, 0.554), (-0.206, 0.554)],
+            self.trim,
+            0.040,
+        )
+        for side in (-1, 1):
+
+            def fit(profile):
+                return [(side * x, z) for x, z in profile]
+
+            face(
+                "Full-width upper lamp recess",
+                fit([(0.531, 1.076), (0.852, 1.105), (0.847, 1.051), (0.611, 1.033)]),
+                self.pillar,
+                0.013,
+            )
+            face(
+                "Upper daytime light",
+                fit([(0.552, 1.064), (0.849, 1.087), (0.831, 1.067), (0.603, 1.046)]),
+                self.dr,
+                0.022,
+            )
+            face(
+                "Inset lower headlamp housing",
+                fit(
+                    [
+                        (0.585, 1.018),
+                        (0.840, 1.041),
+                        (0.895, 0.982),
+                        (0.893, 0.825),
+                        (0.832, 0.765),
+                        (0.645, 0.777),
+                        (0.589, 0.843),
+                    ]
+                ),
+                self.pillar,
+                0.019,
+            )
+            face(
+                "Smoked L lamp lens",
+                fit(
+                    [
+                        (0.617, 0.991),
+                        (0.834, 1.012),
+                        (0.842, 0.974),
+                        (0.772, 0.955),
+                        (0.766, 0.853),
+                        (0.688, 0.839),
+                        (0.678, 0.920),
+                        (0.624, 0.921),
+                    ]
+                ),
+                self.lens,
+                0.024,
+            )
+            face(
+                "Upper optical guide",
+                fit([(0.633, 0.962), (0.823, 0.984), (0.821, 0.969), (0.634, 0.947)]),
+                self.rim,
+                0.031,
+            )
+            face(
+                "Vertical guard outer",
+                fit(
+                    [
+                        (0.445, 0.697),
+                        (0.545, 0.725),
+                        (0.628, 0.665),
+                        (0.650, 0.501),
+                        (0.592, 0.406),
+                        (0.502, 0.420),
+                        (0.450, 0.501),
+                    ]
+                ),
+                self.rim,
+                0.047,
+            )
+            face(
+                "Vertical guard inset",
+                fit(
+                    [
+                        (0.478, 0.652),
+                        (0.567, 0.667),
+                        (0.606, 0.625),
+                        (0.612, 0.510),
+                        (0.560, 0.455),
+                        (0.501, 0.484),
+                    ]
+                ),
+                self.trim,
+                0.053,
+            )
+            face(
+                "Recessed fog light",
+                fit(
+                    [
+                        (0.667, 0.703),
+                        (0.791, 0.728),
+                        (0.842, 0.711),
+                        (0.835, 0.628),
+                        (0.690, 0.627),
+                        (0.658, 0.655),
+                    ]
+                ),
+                self.pillar,
+                0.020,
+            )
+            face(
+                "Fog light projector",
+                fit([(0.689, 0.69), (0.734, 0.69), (0.735, 0.658), (0.688, 0.658)]),
+                self.rim,
+                0.027,
+            )
+        self.diamonds(-2.349, 0.992)
+
+    def cross_rear(self):
+        def face(name, profile, mat, depth=0):
+            points = [
+                (
+                    x - math.copysign(max(0, z - 1.22) * 0.49, x)
+                    if abs(x) > 0.60
+                    else x,
+                    2.29
+                    + depth
+                    - max(0, z - 1.19) * 0.86
+                    - max(0, abs(x) - 0.67) * 0.49,
+                    z,
+                )
+                for x, z in profile
+            ]
+            return self.panel(name, points, mat, 0.014)
+
+        face(
+            "Angular tailgate plate recess",
+            [
+                (-0.708, 0.979),
+                (-0.457, 1.015),
+                (-0.292, 1.105),
+                (0.292, 1.105),
+                (0.457, 1.015),
+                (0.708, 0.979),
+                (0.653, 0.902),
+                (0.405, 0.914),
+                (0.257, 1.027),
+                (-0.257, 1.027),
+                (-0.405, 0.914),
+                (-0.653, 0.902),
+            ],
+            self.trim,
+            0.015,
+        )
+        face(
+            "Rear registration plate",
+            [(-0.198, 1.045), (0.198, 1.045), (0.198, 0.930), (-0.198, 0.930)],
+            self.pillar,
+            0.036,
+        )
+        face(
+            "Wide black rear bumper",
+            [
+                (-0.829, 0.803),
+                (-0.693, 0.816),
+                (0.693, 0.816),
+                (0.829, 0.803),
+                (0.852, 0.613),
+                (0.787, 0.473),
+                (0.538, 0.381),
+                (-0.538, 0.381),
+                (-0.787, 0.473),
+                (-0.852, 0.613),
+            ],
+            self.trim,
+            0.007,
+        )
+        face(
+            "Central lower bumper",
+            [
+                (-0.495, 0.641),
+                (0.495, 0.641),
+                (0.506, 0.459),
+                (0.366, 0.420),
+                (-0.366, 0.420),
+                (-0.506, 0.459),
+            ],
+            self.pillar,
+            0.024,
+        )
+        self.strip(
+            "Satin rear garnish",
+            [
+                (-0.617, 2.302, 0.665),
+                (-0.397, 2.334, 0.635),
+                (0.397, 2.334, 0.635),
+                (0.617, 2.302, 0.665),
+            ],
+            0.025,
+            self.rim,
+        )
+        for side in (-1, 1):
+
+            def fit(profile):
+                return [(side * x, z) for x, z in profile]
+
+            face(
+                "Rear bumper guard frame",
+                fit(
+                    [
+                        (0.517, 0.637),
+                        (0.72, 0.656),
+                        (0.796, 0.590),
+                        (0.776, 0.482),
+                        (0.695, 0.432),
+                        (0.499, 0.451),
+                        (0.484, 0.532),
+                    ]
+                ),
+                self.rim,
+                0.036,
+            )
+            face(
+                "Textured guard insert",
+                fit(
+                    [
+                        (0.542, 0.605),
+                        (0.711, 0.617),
+                        (0.751, 0.563),
+                        (0.73, 0.486),
+                        (0.676, 0.466),
+                        (0.523, 0.48),
+                    ]
+                ),
+                self.pillar,
+                0.044,
+            )
+            face(
+                "Guard reflector",
+                fit([(0.551, 0.525), (0.703, 0.54), (0.710, 0.512), (0.553, 0.494)]),
+                self.reflector,
+                0.052,
+            )
+            cover = [
+                (0.755, 1.463),
+                (0.703, 1.426),
+                (0.690, 1.258),
+                (0.465, 1.242),
+                (0.373, 1.212),
+                (0.455, 1.124),
+                (0.665, 1.116),
+                (0.790, 1.101),
+                (0.861, 1.139),
+                (0.805, 1.24),
+            ]
+            face("Smoked-clear rear lamp outer", fit(cover), self.pillar, 0.025)
+            face(
+                "Clear lens shield",
+                fit(
+                    [
+                        (0.749, 1.428),
+                        (0.716, 1.396),
+                        (0.703, 1.237),
+                        (0.777, 1.157),
+                        (0.823, 1.149),
+                        (0.785, 1.236),
+                    ]
+                ),
+                self.rim,
+                0.036,
+            )
+            face(
+                "Inner rear light lens",
+                fit(
+                    [
+                        (0.405, 1.2),
+                        (0.682, 1.228),
+                        (0.723, 1.186),
+                        (0.741, 1.151),
+                        (0.477, 1.155),
+                    ]
+                ),
+                self.lens,
+                0.037,
+            )
+            face(
+                "Thin red running signature",
+                fit(
+                    [
+                        (0.453, 1.174),
+                        (0.694, 1.175),
+                        (0.737, 1.161),
+                        (0.791, 1.157),
+                        (0.789, 1.145),
+                        (0.696, 1.146),
+                        (0.485, 1.154),
+                    ]
+                ),
+                self.red,
+                0.050,
+            )
+            for i in range(6):
+                x = 0.503 + i * 0.041
+                face(
+                    "Rear lens optical facet",
+                    fit(
+                        [(x, 1.182), (x + 0.022, 1.182), (x + 0.022, 1.197), (x, 1.197)]
+                    ),
+                    self.rim,
+                    0.047,
+                )
+        self.box(
+            "HEV emblem", (0.598, 2.321, 0.991), (0.116, 0.014, 0.024), self.blue, 0.005
+        )
+        self.box(
+            "HEV emblem bright inset",
+            (0.612, 2.331, 0.991),
+            (0.078, 0.012, 0.009),
+            self.silver,
+            0.003,
+        )
+        self.diamonds(2.324, 1.185)
 
     def front(self):
         y = -2.291
