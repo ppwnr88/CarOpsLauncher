@@ -29,7 +29,8 @@ Enter your odometer once. CarOps adds the distance you drive from GPS while its 
 The My road theme shows your car from behind, on a road that follows your real drive.
 
 - It moves with your speed and stops when you stop.
-- It bends with the steering wheel on cars that share the angle (see car data below), and with your GPS heading on the others.
+- The road and the car turn together. Xpander uses changes in GPS heading on the Tbox. Its rear lamps respond to deceleration.
+- Open **Settings → Car and road → View car in 3D** to orbit the selected Xpander exterior, pinch to zoom, or jump to a preset view.
 - It is dry, wet, rainy, stormy or foggy like the weather outside, and the sun and light follow the clock.
 - Open **Settings → Car and road** to pick a [Thai-market Xpander model](docs/xpander-tbox.md#รุ่น-xpander-ในแอป). The other cars and their paint options are also available.
 - Choose the night sky too.

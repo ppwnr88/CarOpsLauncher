@@ -48,9 +48,11 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -152,6 +154,7 @@ public class MainActivity extends Activity {
     private final Runnable unpick = () -> { if (strip != null) fillStrip(); };
     private int shownOdo;
     private boolean asking; // A dialog is open, so the map window must stay below us.
+    private AlertDialog orbitDialog;
     private ScrollView scroller;
     private String scrollKey = "";
 
@@ -366,6 +369,7 @@ public class MainActivity extends Activity {
         }
         mapDockedAt = 0;
         handler.removeCallbacks(dockMap);
+        if (orbitDialog != null) orbitDialog.dismiss();
         unregisterReceiver(ticks);
         handler.removeCallbacks(progress);
         car.stop();
@@ -2075,6 +2079,11 @@ public class MainActivity extends Activity {
             feed();
         }), size(-2, 64, 0));
         list.addView(paints, size(-1, 72, 0));
+        Xpander chosen = Xpander.find(car);
+        if (chosen != null) {
+            row(list, chosen.label, chosen.year,
+                    pill(Lang.t("ดูรถ 3D 360°", "View car in 3D"), look.soft, look.ink, v -> openOrbit(chosen)), -2, 64);
+        }
         gap(list, 10);
         Xpander[] models = Xpander.values();
         for (int first = 0; first < models.length; first += 3) {
@@ -2108,6 +2117,50 @@ public class MainActivity extends Activity {
         row(list, Lang.t("เวลาบนถนน", "Time on the road"), Lang.t("ตามจริง: แสงเปลี่ยนตามนาฬิกา", "Real: the light follows the clock"), segments("roadTime", AUTO, false, AUTO, Lang.t("ตามจริง", "Real"), "6.4", Lang.t("เช้า", "Dawn"), "12", Lang.t("เที่ยง", "Noon"), "17.6", Lang.t("เย็น", "Evening"), "21", Lang.t("กลางคืน", "Night")), -2, 66);
         row(list, Lang.t("ฟ้ากลางคืน", "Night sky"), Lang.t("ฉากหลังตอนกลางคืนที่ฝนไม่ตก", "What you see on a clear night"), segments("nightSky", "city", false, "city", Lang.t("เมือง", "City"), "stars", Lang.t("ดาว", "Stars"), "moon", Lang.t("พระจันทร์", "Moon")), -2, 66);
         row(list, Lang.t("พื้นหลังเคลื่อนไหว", "Moving background"), Lang.t("รถจอด ถนนจะหยุดเองเสมอ", "The road always stops when the car stops"), motion(), -2, 66);
+    }
+
+    private void openOrbit(Xpander model) {
+        ActivityManager manager = getSystemService(ActivityManager.class);
+        if (manager.getDeviceConfigurationInfo().reqGlEsVersion < 0x20000) {
+            say(Lang.t("เครื่องนี้เปิดมุมมอง 3D ไม่ได้", "3D view is unavailable on this device"));
+            return;
+        }
+        asking = true;
+        coverMap();
+        LinearLayout panel = box(true);
+        panel.setPadding(px(20), px(10), px(20), px(16));
+        XpanderOrbit orbit = new XpanderOrbit(this, model, 0xFF20262E,
+                () -> say(Lang.t("เปิดโมเดล 3D ไม่ได้", "Could not open the 3D model")));
+        panel.addView(orbit, size(-1, 0, 1));
+        TextView help = text(Lang.t("ลากเพื่อหมุน ใช้สองนิ้วเพื่อซูม", "Drag to orbit, pinch to zoom"), 19, look.dim, false);
+        help.setGravity(Gravity.CENTER);
+        panel.addView(help, size(-1, 34, 0));
+        HorizontalScrollView actions = new HorizontalScrollView(this);
+        actions.setFillViewport(true);
+        LinearLayout angles = box(false);
+        String[] labels = {Lang.t("หน้า", "Front"), Lang.t("ซ้าย", "Left"), Lang.t("ท้าย", "Rear"),
+                Lang.t("ขวา", "Right"), Lang.t("บน", "Top"), Lang.t("ใต้ท้อง", "Underside")};
+        int[] yaw = {180, 90, 0, 270, 0, 0}, pitch = {17, 17, 17, 17, 87, -84};
+        for (int i = 0; i < labels.length; i++) {
+            int angle = yaw[i], height = pitch[i];
+            if (i > 0) gap(angles, 8);
+            angles.addView(pill(labels[i], look.soft, look.ink, v -> orbit.angle(angle, height)), size(-2, -1, 1));
+        }
+        actions.addView(angles, new FrameLayout.LayoutParams(-2, -1));
+        panel.addView(actions, size(-1, 56, 0));
+        orbitDialog = new AlertDialog.Builder(this, dialogTheme())
+                .setTitle(model.label + " " + model.year + " · 360°")
+                .setView(panel)
+                .setNegativeButton(Lang.t("ปิด", "Close"), null)
+                .create();
+        orbitDialog.setOnDismissListener(d -> {
+            orbit.onPause();
+            orbitDialog = null;
+            asking = false;
+        });
+        orbitDialog.show();
+        Window window = orbitDialog.getWindow();
+        if (window != null) window.setLayout(Math.round(root.getWidth() * .89f), Math.round(root.getHeight() * .93f));
     }
 
     private View carChoice(String id, String name, String art, String chosen) {

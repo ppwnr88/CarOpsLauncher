@@ -1,8 +1,8 @@
 #version 300 es
-precision highp float;in vec2 q;out vec4 O;uniform sampler2D a,b;uniform vec4 c;uniform vec2 f;uniform vec3 k;uniform int mode;
+precision highp float;in vec2 q;out vec4 O;uniform sampler2D a,b;uniform vec4 c;uniform vec2 f;uniform vec3 k;uniform float tiles;uniform int mode;
 float hash(float n){return fract(sin(n*127.1)*43758.5453);}
 // One of the car's pictures, moved sideways by "far" of the way to its neighbour, so that two of them lie on top of each other.
-vec4 cell(sampler2D s,float n,float far){vec2 i=vec2(mod(n,4.),floor(n/4.));vec2 e=clamp(q+vec2(far*k.z*clamp((q.y-k.x)/(k.y-k.x),0.,1.),0.),.003,.997);return texture(s,(i+e)/4.);}
+vec4 cell(sampler2D s,float n,float far){vec2 i=vec2(mod(n,tiles),floor(n/tiles));vec2 e=clamp(q+vec2(far*k.z*clamp((q.y-k.x)/(k.y-k.x),0.,1.),0.),.003,.997);return texture(s,(i+e)/tiles);}
 void main(){if(mode==0){vec4 t=texture(a,q);float A=t.a*c.a;O=vec4(t.rgb*c.rgb*A,A);}
  else if(mode==1){float d=length(q*2.-1.),v=max(0.,1.-d);O=vec4(c.rgb*(pow(v,2.6)+.9*exp(-d*d*42.)),0.);}
  else if(mode==2){float x=abs(q.x*2.-1.);O=vec4(c.rgb*pow(max(0.,1.-x),1.6)*pow(1.-q.y,1.8)*smoothstep(0.,.03,q.y),0.);}

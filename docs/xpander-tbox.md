@@ -26,7 +26,7 @@
 | 2020–22 | Xpander Cross รุ่นแรก |
 | 2018–21 | Xpander GLS-LTD และ GT รุ่นแรก |
 
-ภาพเป็นภาพประกอบมุมท้าย รุ่นย่อยที่มีตัวถังท้ายเหมือนกันใช้ภาพร่วมกัน ภาพของแต่ละชุดมีสีที่กำหนดไว้ รูปทรงและอุปกรณ์จุดเล็ก ๆ อาจต่างจากรถจริง รายการอิงรุ่นที่ Mitsubishi ทำตลาดในไทยและประกาศรุ่นพิเศษที่หาได้
+ตัวถัง Xpander หันซ้ายหรือขวาตามความโค้งที่แอปคำนวณจาก GPS ไฟเบรกตอบสนองเมื่อชะลอ เปิด **ตั้งค่า → รถและถนน → ดูรถ 3D 360°** เพื่อหมุนและซูมโมเดลที่เลือก มีปุ่มมุมหน้า ซ้าย ท้าย ขวา บน และใต้ท้อง ภาพเป็นแบบจำลองภายนอก สีและรายละเอียดชิ้นเล็กอาจต่างจากรถจริง รุ่นย่อยที่มีตัวถังและอุปกรณ์ภายนอกเหมือนกันใช้โมเดลร่วมกัน
 
 - [ไลน์อัปปัจจุบัน](https://www.mitsubishi-motors.co.th/en/cars) · [รุ่น PLAY ทั้งสองรุ่น](https://www.mitsubishi-motors.co.th/th/news-activity/news/MMTh-Introduces-Limited-Production-MITSUBISHI-XPANDER-HEV-PLAY-Distinctive-Styling-Catering-New-Generation-Young-Active-Families) · [เปิดตัว HEV ในไทย](https://www.mitsubishi-motors.co.th/th/news-activity/article/unveiling-specs-of-Xpander-HEV-and-its-features-that-thai-family-loves)
 - [Xpander ปี 2023](https://www.mitsubishi-motors.co.th/th/news-activity/news/mmth-launches-new-mitsubishi-xpander) · [Xpander Cross ปี 2023](https://www.mitsubishi-motors.co.th/en/news-activity/news/mmth-launch-new-mitsubishi-xpander-cross) · [GLS-LTD และ GT ปี 2022](https://www.mitsubishi-motors.co.th/en/news-activity/news/mmth-releases-pricing-new-xpander-starting-at-799000-baht)
@@ -36,4 +36,4 @@
 
 บน macOS ใช้ JDK 17, Android SDK Platform 35 และ Build Tools 35.0.0 แล้วรัน `tools/build.sh` บน Windows ใช้ `0-setup.cmd` และ `2-build.cmd` ไฟล์ออกที่ `dist/carops-launcher.apk` และใช้ package ID `io.github.ppwnr88.carops.xpander` เก็บไฟล์ลงนามใน `keys/` ไว้สำหรับอัปเดตในอนาคต
 
-ซอร์สภาพอยู่ใน APK ที่ `assets/scene/xpander_*.webp` และภาพรายการรถอยู่ที่ `assets/thumb/xpander_*.webp` ในโปรเจกต์ใช้ตำแหน่งเดียวกันใต้ `app/src/main/` ภาพสร้างด้วย ImageGen และตรวจการจัดวางใน Blender MCP ชุดพรอมป์ระบุมุมท้ายตรง แสงกลางวัน พื้นหลังโปร่งใส และรายละเอียดแยกแต่ละโฉม เช่น โคมรมควันของปี 2026 กันชนแบบ Cross และหลังคาดำของ PLAY
+โมเดลภายนอกสร้างใน Blender ด้วย `tools/xpander-models.py` แอปใช้เมชสำหรับดูรอบคันและภาพเรนเดอร์จากโมเดลเดียวกัน 31 มุมต่อชุดสำหรับธีมถนน สร้างใหม่โดยรัน `blender -b -P tools/xpander-models.py -- /path/to/output` แล้วรัน `python3 tools/pack-xpander-models.py /path/to/output` ในสภาพแวดล้อม Python ที่มี Pillow

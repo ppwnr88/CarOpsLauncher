@@ -137,7 +137,8 @@ final class Gl {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inPremultiplied = false; // The shaders multiply by alpha themselves.
             o.inMutable = mutable;
-            if (small && LiveView.CARS.contains(file.substring(0, Math.max(0, file.indexOf('-'))))) o.inSampleSize = 2;
+            String car = file.substring(0, Math.max(0, file.indexOf('-')));
+            if (small && (file.startsWith("xpander_") || LiveView.CARS.contains(car))) o.inSampleSize = 2;
             return BitmapFactory.decodeStream(in, null, o);
         }
     }

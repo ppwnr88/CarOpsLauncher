@@ -1,6 +1,6 @@
 package io.github.homelouis.carops;
 
-/** Thai-market trims. Trims with the same rear bodywork share a drawing. */
+/** Thai-market trims. Trims with the same rear bodywork share a model. */
 enum Xpander {
     CROSS_2026("xpander-cross-2026", "Xpander Cross HEV", "2026", "cross-2026"),
     HEV_2026("xpander-hev-2026", "Xpander HEV", "2026", "hev-2026"),
@@ -29,6 +29,10 @@ enum Xpander {
         this.year = year;
         this.art = "xpander_" + art;
     }
+
+    String turnFile() { return art + "-turn.webp"; }
+    String brakeFile() { return art + "-brake.webp"; }
+    String meshFile() { return "models/" + art + ".mesh.gz"; }
 
     static Xpander find(String id) {
         for (Xpander model : MODELS) if (model.id.equals(id)) return model;

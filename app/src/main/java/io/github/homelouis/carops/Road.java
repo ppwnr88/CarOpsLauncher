@@ -178,9 +178,9 @@ final class Road {
         Gl.Picture asphalt = gl.picture("road.jpg", Gl.REPEAT, Gl.REPEAT), bumps = gl.picture("normal.jpg", Gl.REPEAT, Gl.REPEAT);
         Xpander model = Xpander.find(car);
         String bodyFile = carBodyFile(model);
-        String lightsFile = car + "-lights.webp";
+        String lightsFile = model == null ? car + "-lights.webp" : model.brakeFile();
         Gl.Picture body = gl.picture(bodyFile, Gl.CLAMP, Gl.CLAMP);
-        if (model == null) gl.picture(lightsFile, Gl.CLAMP, Gl.CLAMP);
+        gl.picture(lightsFile, Gl.CLAMP, Gl.CLAMP);
         for (String p : PLANTS) gl.picture(p, Gl.CLAMP, Gl.CLAMP);
         if (one < 0 || asphalt == null || bumps == null) return false;
         if (body != null) {
@@ -228,9 +228,9 @@ final class Road {
     void drawCar() {
         Xpander model = Xpander.find(car);
         String bodyFile = carBodyFile(model);
-        String lightsFile = car + "-lights.webp";
+        String lightsFile = model == null ? car + "-lights.webp" : model.brakeFile();
         Gl.Picture body = gl.picture(bodyFile, Gl.CLAMP, Gl.CLAMP);
-        Gl.Picture lights = model == null ? gl.picture(lightsFile, Gl.CLAMP, Gl.CLAMP) : null;
+        Gl.Picture lights = gl.picture(lightsFile, Gl.CLAMP, Gl.CLAMP);
         GLES30.glEnable(GLES30.GL_BLEND);
         GLES30.glUseProgram(quad.id);
         if (body != null) drawCar(body, lights, model);
@@ -305,36 +305,50 @@ final class Road {
     }
 
     private String carBodyFile(Xpander model) {
-        return model == null ? car + "-" + colour + ".webp" : model.art + ".webp";
+        return model == null ? car + "-" + colour + ".webp" : model.turnFile();
     }
 
     private void drawCar(Gl.Picture body, Gl.Picture lights, Xpander model) {
         float at = Math.max(0, Math.min(12, 6 + bend / BEND * 6));
-        int n = Math.min(11, (int) at);
         float run = Math.min(1, v / 90), x = CAR_X + bend * 700, y = CAR_Y + (float) (Math.sin(t * 9.1) * Math.sin(t * 3.7)) * .7f * run;
         put(1, x + CAR_W * .12f, 575, CAR_W * .76f, 150, (.34f + .5f * brake) * Math.max(.12f, 1 - amb[1]), .03f, .015f, 1);
         float pale = model == null ? CarPaint.pale(colour) : 0;
         float g = carGain * (1 - .28f * pale * in01(carGain - .9f)) + flash * .7f;
         float low = sunUp * sunLow * (.45f - .25f * pale);
-        Gl.bind(0, body);
+        float w = CAR_W, h = CAR_H;
         if (model != null) {
-            float w = CAR_W * 1.12f, h = CAR_H * 1.12f;
-            float center = x + CAR_W / 2, ground = y + CAR_H * .80f; // The sprite's tires reach 80% of its height.
-            put(7, center - w * .33f, ground - h * .105f, w * .66f, h * .21f, 0, 0, 0, .75f);
-            put(7, center - w * .24f, ground - h * .03f, w * .09f, h * .06f, 0, 0, 0, .8f);
-            put(7, center + w * .15f, ground - h * .03f, w * .09f, h * .06f, 0, 0, 0, .8f);
-            put(0, center - w / 2, ground - h * .80f, w, h, tint[0] * g + low * sun[0], tint[1] * g + low * sun[1], tint[2] * g + low * sun[2], 1);
-            return;
+            // The atlas camera faces the tailgate. A positive road curve shows the opposite viewing angle.
+            float cornering = bend / BEND;
+            at = 15 - cornering * 12;
+            float scale = 1.12f * (1 - .14f * Math.abs(cornering));
+            w *= scale;
+            h *= scale;
+            float center = x + CAR_W / 2, ground = y + CAR_H * .80f;
+            put(7, center - w * .32f, ground - h * .105f, w * .64f, h * .21f, 0, 0, 0, .75f);
+            put(7, center + cornering * w * .28f - w * .09f, ground - h * .16f,
+                    w * .18f, h * .12f, 0, 0, 0, .62f * Math.abs(cornering));
+            x = center - w / 2;
+            y = ground - h * .85f;
+            GLES30.glUniform3f(quad.at("k"), 0, 1, 0);
+        } else {
+            float[] turned = TURNED[Math.max(0, LiveView.CARS.indexOf(car))];
+            GLES30.glUniform3f(quad.at("k"), turned[0] / 600, turned[1] / 600, turned[2] / 780);
         }
+        GLES30.glUniform1f(quad.at("tiles"), model == null ? 4 : 6);
+        if (model == null) {
+            int n = Math.min(11, (int) at);
+            GLES30.glUniform2f(quad.at("f"), n, at - n);
+        } else {
+            // Closely spaced angles stay sharp even with distinctive taillights and wheel spokes.
+            GLES30.glUniform2f(quad.at("f"), Math.round(at), 0);
+        }
+        Gl.bind(0, body);
         Gl.bind(1, body);
-        GLES30.glUniform2f(quad.at("f"), n, at - n);
-        float[] turned = TURNED[Math.max(0, LiveView.CARS.indexOf(car))];
-        GLES30.glUniform3f(quad.at("k"), turned[0] / 600, turned[1] / 600, turned[2] / 780);
-        put(3, x, y, CAR_W, CAR_H, tint[0] * g + low * sun[0], tint[1] * g + low * sun[1], tint[2] * g + low * sun[2], 1);
+        put(3, x, y, w, h, tint[0] * g + low * sun[0], tint[1] * g + low * sun[1], tint[2] * g + low * sun[2], 1);
         if (lights == null || brake < .01f) return;
         Gl.bind(1, lights);
         Gl.bind(0, lights);
-        put(4, x, y, CAR_W, CAR_H, brake, brake, brake, 1);
+        put(4, x, y, w, h, brake, brake, brake, 1);
     }
 
     private void spray() {
