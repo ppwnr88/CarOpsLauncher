@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CarOps</string>
+    <string name="app_name">CarOps Xpander</string>
     <string name="media_access">CarOps: music control</string>
     <style name="HomeTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>

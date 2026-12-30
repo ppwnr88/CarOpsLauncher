@@ -17,7 +17,7 @@ Step 'resources' "$bt\aapt2.exe" @('compile', '--dir', "$src\res", '-o', "$out\r
 $now = (Get-Date).ToUniversalTime(); $name = $now.ToString('yyyy.MM.dd.HHmm', [cultureinfo]::InvariantCulture) # Not the Thai calendar: 2569 would hide every later update.
 $code = [string][int][math]::Floor(($now - [datetime]'2020-01-01').TotalMinutes)
 $link = @('link', '-I', $jar, '--manifest', "$src\AndroidManifest.xml", '--java', "$out\gen",
-    '--min-sdk-version', '28', '--target-sdk-version', '34',
+    '--custom-package', 'io.github.homelouis.carops', '--min-sdk-version', '28', '--target-sdk-version', '34',
     '--version-code', $code, '--version-name', $name, '-o', "$out\base.apk")
 Step 'link' "$bt\aapt2.exe" ($link + "$out\res.zip")
 $java = @(Get-ChildItem "$src\java", "$out\gen" -Recurse -Filter *.java | ForEach-Object FullName)

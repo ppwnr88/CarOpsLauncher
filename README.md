@@ -1,10 +1,12 @@
 <img src="docs/hero.png" alt="CarOps: a clean home screen for Android car screens">
 
-# CarOps
+# CarOps Xpander
+
+สำหรับ Mitsubishi Xpander Cross HEV 2026 จอเดิมและ Carlinkit Tbox Ultra 2 ดู [คู่มือติดตั้งและรายการรุ่น Xpander ในไทย](docs/xpander-tbox.md) แอปเริ่มที่ธีมถนนและเปิดแผนที่แบบเต็มจอ
 
 CarOps replaces the crowded launcher on an Android car head unit with one calm screen: the map, your speed, your music, and what your car needs next. No root, no account, no ads, and you can go back to the original home screen at any time.
 
-**[Install it with an AI assistant](#install)** · [Problems and answers](FAQ.md) · [Reddit](https://www.reddit.com/r/CarOpsLauncher/) · [Latest release](https://github.com/homelouis/CarOpsLauncher/releases/latest)
+**[Install on the Tbox](docs/xpander-tbox.md)** · [Upstream FAQ](FAQ.md) · [Upstream CarOps](https://github.com/homelouis/CarOpsLauncher)
 
 ## Your car reminds you before it is due
 
@@ -29,7 +31,7 @@ The My road theme shows your car from behind, on a road that follows your real d
 - It moves with your speed and stops when you stop.
 - It bends with the steering wheel on cars that share the angle (see car data below), and with your GPS heading on the others.
 - It is dry, wet, rainy, stormy or foggy like the weather outside, and the sun and light follow the clock.
-- Choose one of twenty cars: Honda Civic, City, Jazz, HR-V or CR-V, Toyota Yaris Ativ, Corolla Cross, Yaris Cross, Fortuner or Estima (2012 and 2018), Mitsubishi Pajero Sport or Triton, Nissan Tiida, Suzuki Swift, ORA Good Cat, an SUV, a pickup, an electric car or a sports car. Each comes in five colours, or in any colour you mix yourself.
+- Open **Settings → Car and road** to pick a [Thai-market Xpander model](docs/xpander-tbox.md#รุ่น-xpander-ในแอป). The other cars and their paint options are also available.
 - Choose the night sky too.
 
 Set the movement to full, gentle or off.
@@ -133,24 +135,16 @@ The metal icons were drawn for CarOps. If you prefer plain lines, switch in Sett
 
 | | |
 |---|---|
-| Android | 9 or newer. On 9 the map opens full screen from a button instead of inside the card. Many units show a higher version than they really run, and the installer checks the real one. |
+| Android | 9 or newer. The map opens full screen by default. The Tbox Ultra 2 ships with Android 15. |
 | Screen | Any shape. Wide, extra wide and square screens share one layout that stretches to fit. Upright screens get their own. |
-| Used in a real car | 2000x1200 |
-| Checked in an emulator | 1024x600, 1024x768, 1280x720, 1280x800, 1920x480, 1920x720, 1920x1080, 1080x1080, 768x1024, 800x1280 and 1080x1920 (upright), and Android 9 and 10 |
+| Used in a real car upstream | 2000x1200 |
+| Upstream emulator checks | 1024x600, 1024x768, 1280x720, 1280x800, 1920x480, 1920x720, 1920x1080, 1080x1080, 768x1024, 800x1280 and 1080x1920 (upright), and Android 9 and 10 |
 
-It has run on one real unit so far. If you try it on another, tell us how it went on [Reddit](https://www.reddit.com/r/CarOpsLauncher/) or in [GitHub issues](https://github.com/homelouis/CarOpsLauncher/issues).
+The Tbox projection and firmware settings require an in-car check.
 
 ## Install
 
-You need a Mac or Windows computer and an AI assistant that can run commands on it, such as Claude Code, Codex, Gemini CLI or Cursor. Paste this:
-
-```
-Install CarOps on my car screen. Read https://raw.githubusercontent.com/homelouis/CarOpsLauncher/main/AI-INSTALL.md and follow it step by step.
-```
-
-It prepares the computer, remembers your original home screen, installs CarOps and checks the result. You park the car, turn on USB debugging on the unit, and answer its questions.
-
-To go back, ask the same assistant to restore the original home screen. If something is wrong later, [FAQ.md](FAQ.md) has a message you can paste.
+Follow the [Tbox installation and rollback guide](docs/xpander-tbox.md). Build `dist/carops-launcher.apk` with `tools/build.sh` on macOS or `2-build.cmd` on Windows.
 
 ## Support: buy the developer a coffee
 
@@ -166,7 +160,7 @@ CarOps sends your approximate location to [Open-Meteo](https://open-meteo.com) f
 
 ## For developers
 
-Plain Java, no Gradle and no libraries. The scripts are for Windows.
+Plain Java, no Gradle and no libraries. Use `tools/build.sh` on macOS. The following scripts are for Windows.
 
 | Script | What it does |
 |---|---|

@@ -1,5 +1,7 @@
 # Install CarOps with an AI assistant
 
+For the Xpander fork and Carlinkit Tbox Ultra 2, use the [Tbox guide](docs/xpander-tbox.md). The procedure below is for the upstream app on Android head units.
+
 **For people:** you do not need to read this file or type any commands. Open an AI assistant that can run commands on your computer (Claude Code, Codex, Gemini CLI, Cursor or similar, on Mac or Windows) and paste:
 
 > Install CarOps on my car screen. Read https://raw.githubusercontent.com/homelouis/CarOpsLauncher/main/AI-INSTALL.md and follow it step by step.

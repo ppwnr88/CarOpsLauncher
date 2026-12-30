@@ -18,6 +18,7 @@ public class MediaAccessService extends NotificationListenerService {
 
     @Override public void onCreate() {
         super.onCreate();
+        if (!Parked.supported(this)) return;
         power = Parked.listen(this, on -> { if (on) back(); });
         // The signal comes too late: Android 11 lets us open Home only while the unit still shows its black page, right after the screen went on.
         registerReceiver(light, new IntentFilter(Intent.ACTION_SCREEN_ON));
@@ -35,8 +36,10 @@ public class MediaAccessService extends NotificationListenerService {
     }
 
     @Override public void onDestroy() {
-        unregisterReceiver(power);
-        unregisterReceiver(light);
+        if (power != null) {
+            unregisterReceiver(power);
+            unregisterReceiver(light);
+        }
         super.onDestroy();
     }
 }

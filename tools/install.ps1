@@ -15,7 +15,7 @@ function Grant($name, $cmd) {
 }
 Grant 'ตำแหน่ง (ความเร็ว อากาศ)' "pm grant $Pkg android.permission.ACCESS_COARSE_LOCATION && pm grant $Pkg android.permission.ACCESS_FINE_LOCATION"
 Grant 'ปรับความสว่าง' "appops set $Pkg WRITE_SETTINGS allow"
-Grant 'ควบคุมเพลง' "cmd notification allow_listener $Pkg/$Pkg.MediaAccessService"
+Grant 'ควบคุมเพลง' "cmd notification allow_listener $Pkg/$Classes.MediaAccessService"
 
 Grant 'ติดตั้งอัปเดต' "appops set $Pkg REQUEST_INSTALL_PACKAGES allow"
 if (Enable-Windows) { Good 'เปิดโหมดหน้าต่างให้แผนที่' } else { Warn 'เปิดโหมดหน้าต่างไม่ได้ แผนที่จะเปิดเต็มจอแทน' }

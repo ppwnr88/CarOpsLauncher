@@ -7,8 +7,9 @@ $Sdk    = Join-Path $Tools 'sdk'
 $Jdk    = Join-Path $Tools 'jdk'
 $Backup = Join-Path $Root 'backup'
 $Apk    = Join-Path $Root 'dist\carops-launcher.apk'
-$Pkg    = 'io.github.homelouis.carops'
-$HomeActivity = "$Pkg/.MainActivity"
+$Pkg    = 'io.github.ppwnr88.carops.xpander'
+$Classes = 'io.github.homelouis.carops'
+$HomeActivity = "$Pkg/$Classes.MainActivity"
 $Adb    = if ($env:ALPHA_ADB) { $env:ALPHA_ADB } else { Join-Path $Sdk 'platform-tools\adb.exe' }
 $script:Serial = $null
 

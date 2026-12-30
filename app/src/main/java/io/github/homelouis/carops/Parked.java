@@ -25,6 +25,11 @@ public class Parked extends Activity {
 
     interface Listener { void onPower(boolean on); }
 
+    static boolean supported(Context c) {
+        Intent service = new Intent("com.spd.carinfo.service").setPackage("com.spd.carinfo");
+        return c.getPackageManager().resolveService(service, 0) != null;
+    }
+
     static BroadcastReceiver listen(Context c, Listener l) {
         BroadcastReceiver r = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {

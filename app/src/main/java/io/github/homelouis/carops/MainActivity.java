@@ -263,9 +263,6 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         // Three starts in a row that ended early: the moving background may be what this unit cannot take.
-        // Here the card starts with a button; Settings can still turn the map on. Android 9 leaves parts of the old map around a window that
-        // got smaller. A Redmi tablet kept the place of the window but not its size, so the map lay over the speed.
-        if ((Build.VERSION.SDK_INT < 29 || Build.MANUFACTURER.equalsIgnoreCase("Xiaomi")) && !prefs.contains("embed")) prefs.edit().putBoolean("embed", false).apply();
         liveFails = !LiveView.supported(this) || prefs.getInt("liveTries", 0) >= 3;
         // The unit's own top bar takes part of the screen, so measure what is really ours.
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -277,10 +274,10 @@ public class MainActivity extends Activity {
         f.addAction(Intent.ACTION_PACKAGE_REMOVED);
         f.addAction(Intent.ACTION_PACKAGE_CHANGED);
         f.addDataScheme("package");
-        registerReceiver(packages, f);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(packages, f, RECEIVER_NOT_EXPORTED); else registerReceiver(packages, f);
         IntentFilter done = new IntentFilter(Update.RESULT);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(installs, done, RECEIVER_NOT_EXPORTED); else registerReceiver(installs, done);
-        power = Parked.listen(this, this::onPower);
+        if (Parked.supported(this)) power = Parked.listen(this, this::onPower);
         loadApps();
         askSide = !prefs.contains("side") && freshInstall();
         if (!askSide && !drive.allowed() && state == null) askLocation();
@@ -293,8 +290,8 @@ public class MainActivity extends Activity {
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         f.addAction("android.media.VOLUME_CHANGED_ACTION");
         f.addAction("android.media.STREAM_MUTE_CHANGED_ACTION");
-        registerReceiver(ticks, f);
-        car.start();
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(ticks, f, RECEIVER_NOT_EXPORTED); else registerReceiver(ticks, f);
+        if (Parked.supported(this)) car.start();
         drive.start();
         connectMedia();
         handler.post(progress);
@@ -389,7 +386,7 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(driving);
         unregisterReceiver(packages);
         unregisterReceiver(installs);
-        unregisterReceiver(power);
+        if (power != null) unregisterReceiver(power);
         worker.shutdownNow();
         pictures.shutdownNow();
         super.onDestroy();
@@ -423,7 +420,8 @@ public class MainActivity extends Activity {
         if (openUpdate) { openUpdate = false; build(); }
         else if (page == SPLIT && picking >= 0 && splitApp(0) != null && splitApp(1) != null) pickFor(-1);
         else if (page == SETTINGS && section.equals("paint")) { section = "road"; build(); }
-        else if (page != HOME || quick) go(HOME); // Home never exits.
+        else if (page != HOME || quick) go(HOME);
+        else if (!isDefaultHome()) finish();
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
@@ -509,7 +507,7 @@ public class MainActivity extends Activity {
             coverMap();
             root.addView(sidePage(), new FrameLayout.LayoutParams(-1, -1));
         } else if (page == HOME) {
-            Theme theme = Theme.of(prefs.getString("theme", "now"));
+            Theme theme = Theme.of(prefs.getString("theme", "road"));
             root.addView(theme.id.equals("now") && !Look.tall(w, h) ? home() : home(theme), new FrameLayout.LayoutParams(-1, -1));
             if (quick) root.addView(quickPanel());
             dockMapSoon();
@@ -930,7 +928,7 @@ public class MainActivity extends Activity {
             backdrop.applyGlass(card, 30, 0);
         }
         String dial = prefs.getString("dial", AUTO);
-        gauge = new GaugeView(this, look, bare, dial.equals(AUTO) ? Theme.of(prefs.getString("theme", "now")).dial() : dial);
+        gauge = new GaugeView(this, look, bare, dial.equals(AUTO) ? Theme.of(prefs.getString("theme", "road")).dial() : dial);
         gauge.setOnClickListener(v -> {
             if (car.trip < 0) return;
             prefs.edit().putInt("meter", (prefs.getInt("meter", 0) + 1) % 3).apply();
@@ -1267,7 +1265,7 @@ public class MainActivity extends Activity {
         LinearLayout two = box(false);
         two.addView(pill(Lang.t("แบ่งจอ", "Split screen"), look.soft, look.ink, v -> openSplit()), size(0, -1, 1));
         gap(two, 12);
-        two.addView(pill(Lang.t("ตั้งค่ารถ", "Car settings"), look.soft, look.ink, v -> openCarSettings()), size(0, -1, 1));
+        two.addView(pill(Lang.t("ตั้งค่ากล่อง", "Box settings"), look.soft, look.ink, v -> openBoxSettings()), size(0, -1, 1));
         p.addView(two, size(-1, 60, 0));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(500), -2, (left() ? Gravity.START : Gravity.END) | Gravity.BOTTOM);
         lp.setMargins(px(28), 0, px(28), px(140));
@@ -1690,7 +1688,7 @@ public class MainActivity extends Activity {
                 row(c, Lang.t("หน้าปัดความเร็ว", "Speedometer"), Lang.t("ธีมถนนกับโล่งใช้ตัวเลขล้วน", "Not in My road or Minimal"), segments("dial", AUTO, false, AUTO, Lang.t("ตามธีม", "By theme"), "ticks", Lang.t("ขีด", "Marks"), "metal", Lang.t("โลหะ", "Metal"), "glow", Lang.t("วงแสง", "Ring"), "line", Lang.t("เส้นแสง", "Line")), -2, 66);
                 row(c, Lang.t("เข็มทิศ", "Compass"), Lang.t("ใช้ทิศจาก GPS ตอนรถวิ่ง", "Uses the GPS heading while you drive"), toggle("compass"), 104, 60);
                 row(c, Lang.t("โหมดสี", "Colour mode"), Lang.t("อัตโนมัติ: มืดช่วง 18:00 ถึง 06:00", "Auto: dark from 18:00 to 06:00"), segments("mode", "auto", false, "light", Lang.t("สว่าง", "Light"), "dark", Lang.t("มืด", "Dark"), "auto", Lang.t("อัตโนมัติ", "Auto")), -2, 66);
-                row(c, Lang.t("ความสว่างหน้าจอ", "Screen brightness"), canBright() ? Lang.t("ปรับความสว่างของจอรถ", "Adjusts the car screen") : Lang.t("ต้องเปิดสิทธิ์ก่อน แตะแถบเพื่อเปิด", "Needs permission. Tap the slider to allow"), brightness(), 440, 56);
+                row(c, Lang.t("ความสว่างหน้าจอ", "Screen brightness"), canBright() ? Lang.t("ปรับความสว่างที่ Android อนุญาต", "Adjusts brightness where Android allows it") : Lang.t("ต้องเปิดสิทธิ์ก่อน แตะแถบเพื่อเปิด", "Needs permission. Tap the slider to allow"), brightness(), 440, 56);
                 row(c, Lang.t("ความทึบของกระจก", "Glass opacity"), Lang.t("ทึบขึ้นจะอ่านง่ายตอนแดดแรง", "Higher is easier to read in bright sun"), glassSlider(), 440, 56);
                 row(c, Lang.t("แสงพื้นหลังตามความเร็ว", "Background glow follows speed"), Lang.t("ใช้กับพื้นหลังมาตรวัดและวงแหวน", "For the gauge and rings backgrounds"), toggle("glow"), 104, 60);
                 row(c, Lang.t("พื้นหลังเคลื่อนไหว", "Moving background"), Lang.t("เบาๆ จะขยับช้าลงและไม่มีฟ้าแลบ", "Gentle is slower and has no lightning"), motion(), -2, 66);
@@ -1717,7 +1715,7 @@ public class MainActivity extends Activity {
             case "map":
                 row(c, Lang.t("แอปแผนที่", "Map app"), mapName(), pill(Lang.t("เลือกแอป", "Choose app"), look.soft, look.ink, v -> { slot = MAP_SLOT; section = "apps"; build(); }), -2, 64);
                 row(c, Lang.t("แสดงแผนที่ในการ์ด", "Show map in the card"), mapGone() ? Lang.t("เครื่องนี้ปิดหน้าต่างแผนที่เอง ปิดแล้วเปิดสวิตช์เพื่อลองใหม่", "This unit closes the map window. Turn off and on to try again") : windowsAllowed() ? Lang.t("ถ้าปิด แผนที่จะเปิดเต็มจอเมื่อแตะการ์ด", "If off, tapping the card opens the map full screen") : Lang.t("เครื่องนี้ยังไม่ได้เปิดโหมดหน้าต่าง", "Window mode is off on this unit"),
-                        windowsAllowed() ? toggle("embed") : pill(Lang.t("วิธีเปิด", "How to"), look.soft, look.ink, v -> help(false)), windowsAllowed() ? 104 : -2, windowsAllowed() ? 60 : 64);
+                        windowsAllowed() ? toggle("embed", false) : pill(Lang.t("วิธีเปิด", "How to"), look.soft, look.ink, v -> help(false)), windowsAllowed() ? 104 : -2, windowsAllowed() ? 60 : 64);
                 row(c, Lang.t("แสดงอากาศ", "Show weather"), Lang.t("ส่งตำแหน่งโดยประมาณไปที่ Open-Meteo", "Sends your approximate location to Open-Meteo"), toggle("wx"), 104, 60);
                 row(c, Lang.t("แสดงค่าฝุ่น PM2.5", "Show PM2.5 dust"), Dust.known(prefs) ? Dust.value(prefs) + " " + Dust.text(prefs) + ", " + Dust.source(prefs) : Lang.t("เฉลี่ย 24 ชม. จากสถานีวัดของ Air4Thai ที่ใกล้รถที่สุด", "24-hour average from the nearest Air4Thai station"), toggle("pm"), 104, 60);
                 break;
@@ -1731,9 +1729,12 @@ public class MainActivity extends Activity {
                 }), -2, 64);
                 row(c, Lang.t("ควบคุมเพลง", "Music control"), listening ? Lang.t("เปิดสิทธิ์แล้ว", "Allowed") : Lang.t("ให้เห็นชื่อเพลงและกดเปลี่ยนเพลงได้", "Shows the song and lets you change it"), pill(listening ? Lang.t("ดูสิทธิ์", "View") : Lang.t("เปิดสิทธิ์", "Allow"), look.soft, look.ink,
                         v -> askMusic()), -2, 64);
-                row(c, Lang.t("ตั้งค่าของจอรถ", "Car unit settings"), Lang.t("เสียง หน้าจอ Wi-Fi และบลูทูธ", "Sound, display, Wi-Fi and Bluetooth"), pill(Lang.t("เปิด", "Open"), look.soft, look.ink, v -> openCarSettings()), -2, 64);
+                row(c, Lang.t("ตั้งค่ากล่อง Android", "Android box settings"), Lang.t("เสียง หน้าจอ Wi-Fi และบลูทูธ", "Sound, display, Wi-Fi and Bluetooth"), pill(Lang.t("เปิด", "Open"), look.soft, look.ink, v -> openBoxSettings()), -2, 64);
                 row(c, Lang.t("ที่มาของรถและภาพ", "Cars and pictures by"), Lang.t("ผู้สร้างโมเดลรถและสัญญาอนุญาต", "The makers of the car models, and licences"), pill(Lang.t("ดู", "View"), look.soft, look.ink, v -> credits()), -2, 64);
-                row(c, Lang.t("หน้าหลักเดิม", "Original home screen"), Lang.t("สลับกลับไปใช้ launcher ที่มากับเครื่อง", "Switch back to the launcher that came with the unit"), pill(Lang.t("เปลี่ยน", "Change"), look.soft, look.ink,
+                row(c, Lang.t("แอปหน้าหลักของกล่อง", "Box home app"),
+                        isDefaultHome() ? Lang.t("CarOps เป็นหน้าหลักอยู่ เลือกเดิมของกล่องเพื่อสลับกลับ", "CarOps is active. Select the original home app to switch back")
+                                : Lang.t("เลือก CarOps ในการตั้งค่า Android ของกล่อง", "Choose CarOps in the box’s Android settings"),
+                        pill(Lang.t("เปลี่ยน", "Change"), look.soft, look.ink,
                         v -> open(new Intent(Settings.ACTION_HOME_SETTINGS))), -2, 64);
         }
     }
@@ -1847,7 +1848,7 @@ public class MainActivity extends Activity {
         String[] ids = dockIds(), choices = new String[SLOTS + 3];
         for (int i = 0; i < SLOTS; i++) {
             App old = find(ids[i]);
-            String now = old != null ? old.label : OWN_SETTINGS.equals(ids[i]) ? Lang.t("ตั้งค่า", "Settings") : CAR_SETTINGS.equals(ids[i]) ? Lang.t("ตั้งค่ารถ", "Car settings") : SPLIT_APPS.equals(ids[i]) ? Lang.t("แบ่งจอ", "Split screen") : Lang.t("ว่าง", "empty");
+            String now = old != null ? old.label : OWN_SETTINGS.equals(ids[i]) ? Lang.t("ตั้งค่า", "Settings") : CAR_SETTINGS.equals(ids[i]) ? Lang.t("ตั้งค่ากล่อง", "Box settings") : SPLIT_APPS.equals(ids[i]) ? Lang.t("แบ่งจอ", "Split screen") : Lang.t("ว่าง", "empty");
             choices[i] = Lang.t("แถบแอป ช่อง ", "App bar, slot ") + (i + 1) + Lang.t("  (ตอนนี้: ", "  (now: ") + now + ")";
         }
         choices[MAP_SLOT] = Lang.t("ใช้ในการ์ดแผนที่", "Use in the map card");
@@ -1867,7 +1868,7 @@ public class MainActivity extends Activity {
     // ---- Themes and the moving background ----
 
     private String background() {
-        String bg = prefs.getString("bg", "gauge");
+        String bg = prefs.getString("bg", "road");
         return !liveFails || !LiveView.SCENES.contains(bg) ? bg : bg.equals("rings") ? "gauge" : "plain";
     }
 
@@ -1894,7 +1895,7 @@ public class MainActivity extends Activity {
         scene.dark = look.dark;
         scene.left = left();
         scene.motion = prefs.getString("motion", "full");
-        scene.car = prefs.getString("car", "civic");
+        scene.car = prefs.getString("car", Xpander.DEFAULT);
         scene.colour = prefs.getString("carColour", "grey");
         scene.night = prefs.getString("nightSky", "city");
         feed();
@@ -1988,7 +1989,7 @@ public class MainActivity extends Activity {
 
     private void themes(LinearLayout c) {
         c.addView(text(Lang.t("แตะเพื่อใช้ เปลี่ยนทั้งการวางและพื้นหลัง", "Tap to use. Changes the layout and the background"), 21, look.ink, false));
-        String now = Theme.of(prefs.getString("theme", "now")).id;
+        String now = Theme.of(prefs.getString("theme", "road")).id;
         for (int r = 0; r < 2; r++) {
             gap(c, 10);
             LinearLayout line = box(false);
@@ -2033,64 +2034,37 @@ public class MainActivity extends Activity {
                 "Pajero Sport", "Triton", "Tiida", "Swift", "ORA Good Cat", "SUV", Lang.t("กระบะ", "Pickup"), Lang.t("รถไฟฟ้า", "Electric"), Lang.t("สปอร์ต", "Sports")};
         String[] colours = {"grey", "white", "black", "red", "blue"}, said = {Lang.t("เทา", "Grey"), Lang.t("ขาว", "White"), Lang.t("ดำ", "Black"), Lang.t("แดง", "Red"), Lang.t("น้ำเงิน", "Blue")};
         int[] paint = {0xFF7D848B, 0xFFEEF0F1, 0xFF15181B, 0xFFA3141C, 0xFF1D4F9E};
-        String car = prefs.getString("car", "civic"), colour = prefs.getString("carColour", "grey");
-        LinearLayout line = null;
-        for (int i = 0; i < names.length; i++) {
-            if (i % 5 == 0) {
-                if (i > 0) gap(list, 12);
-                line = box(false);
-                list.addView(line, size(-1, 132, 0));
-            }
-            String id = LiveView.CARS.get(i);
-            boolean on = id.equals(car);
-            LinearLayout chip = box(true);
-            chip.setGravity(Gravity.CENTER);
-            ImageView pic = new ImageView(this);
-            pic.setImageBitmap(thumb("car-" + id));
-            chip.addView(pic, size(-1, 0, 1));
-            TextView t = text(names[i], 19, on ? look.onAccent : look.ink, on);
-            t.setGravity(Gravity.CENTER);
-            chip.addView(t, size(-1, -2, 0));
-            chip.setPadding(px(8), px(8), px(8), px(10));
-            press(chip, on ? look.accent : look.soft, 24, v -> set("car", id));
-            chip.setSelected(on);
-            chip.setContentDescription(names[i]);
-            if (i % 5 > 0) gap(line, 12);
-            line.addView(chip, size(0, -1, 1));
-        }
-        for (int i = names.length; i % 5 > 0; i++) { // Keeps the last row's cars as wide as the others.
-            gap(line, 12);
-            line.addView(new Space(this), size(0, 1, 1));
-        }
-        gap(list, 12);
+        String car = prefs.getString("car", Xpander.DEFAULT), colour = prefs.getString("carColour", "grey");
         LinearLayout paints = box(false);
         paints.setGravity(Gravity.CENTER_VERTICAL);
-        for (int i = 0; i < colours.length; i++) {
-            String id = colours[i];
-            boolean on = id.equals(colour);
-            View dot = new View(this);
-            GradientDrawable o = new GradientDrawable();
-            o.setShape(GradientDrawable.OVAL);
-            o.setColor(paint[i]);
-            o.setStroke(px(on ? 5 : 2), on ? look.accent : look.line);
-            dot.setBackground(o);
-            dot.setSelected(on);
-            dot.setContentDescription(Lang.t("สี", "Colour: ") + said[i]);
-            dot.setOnClickListener(v -> set("carColour", id));
-            paints.addView(dot, size(60, 60, 0));
-            gap(paints, 16);
+        if (Xpander.find(car) == null) {
+            for (int i = 0; i < colours.length; i++) {
+                String id = colours[i];
+                boolean on = id.equals(colour);
+                View dot = new View(this);
+                GradientDrawable o = new GradientDrawable();
+                o.setShape(GradientDrawable.OVAL);
+                o.setColor(paint[i]);
+                o.setStroke(px(on ? 5 : 2), on ? look.accent : look.line);
+                dot.setBackground(o);
+                dot.setSelected(on);
+                dot.setContentDescription(Lang.t("สี", "Colour: ") + said[i]);
+                dot.setOnClickListener(v -> set("carColour", id));
+                paints.addView(dot, size(60, 60, 0));
+                gap(paints, 16);
+            }
+            View own = new OwnDot(CarPaint.rgb(prefs.getString("carPaint", "#000000")), CarPaint.own(colour), prefs.contains("carPaint"));
+            own.setSelected(CarPaint.own(colour));
+            own.setContentDescription(Lang.t("เลือกสีเอง", "Colour: your own"));
+            int now = java.util.Arrays.asList(colours).indexOf(colour);
+            own.setOnClickListener(v -> {
+                String start = prefs.getString("carPaint", CarPaint.name(now < 0 ? paint[4] : paint[now])); // The first time, go on from the colour the car has.
+                prefs.edit().putString("carPaint", start).putString("carColour", start).apply();
+                section = "paint";
+                build();
+            });
+            paints.addView(own, size(60, 60, 0));
         }
-        View own = new OwnDot(CarPaint.rgb(prefs.getString("carPaint", "#000000")), CarPaint.own(colour), prefs.contains("carPaint"));
-        own.setSelected(CarPaint.own(colour));
-        own.setContentDescription(Lang.t("เลือกสีเอง", "Colour: your own"));
-        int now = java.util.Arrays.asList(colours).indexOf(colour);
-        own.setOnClickListener(v -> {
-            String start = prefs.getString("carPaint", CarPaint.name(now < 0 ? paint[4] : paint[now])); // The first time, go on from the colour the car has.
-            prefs.edit().putString("carPaint", start).putString("carColour", start).apply();
-            section = "paint";
-            build();
-        });
-        paints.addView(own, size(60, 60, 0));
         paints.addView(new Space(this), size(0, 1, 1));
         boolean road = background().equals("road");
         paints.addView(pill(road ? Lang.t("ลองขับ 45 วินาที", "Test drive, 45 seconds") : Lang.t("ใช้พื้นหลังถนน", "Use the road background"), look.accent, look.onAccent, v -> {
@@ -2101,10 +2075,56 @@ public class MainActivity extends Activity {
             feed();
         }), size(-2, 64, 0));
         list.addView(paints, size(-1, 72, 0));
+        gap(list, 10);
+        Xpander[] models = Xpander.values();
+        for (int first = 0; first < models.length; first += 3) {
+            LinearLayout line = box(false);
+            for (int i = first; i < first + 3; i++) {
+                if (i > first) gap(line, 12);
+                if (i < models.length) {
+                    Xpander model = models[i];
+                    line.addView(carChoice(model.id, model.label + "\n" + model.year, model.art, car), size(0, -1, 1));
+                } else line.addView(new Space(this), size(0, 1, 1));
+            }
+            list.addView(line, size(-1, 145, 0));
+            gap(list, 12);
+        }
+        list.addView(text(Lang.t("รถรุ่นอื่น", "Other cars"), 23, look.ink, true));
+        gap(list, 10);
+        for (int first = 0; first < names.length; first += 5) {
+            LinearLayout line = box(false);
+            for (int i = first; i < first + 5; i++) {
+                if (i > first) gap(line, 12);
+                if (i < names.length) {
+                    String id = LiveView.CARS.get(i);
+                    line.addView(carChoice(id, names[i], "car-" + id, car), size(0, -1, 1));
+                } else line.addView(new Space(this), size(0, 1, 1));
+            }
+            list.addView(line, size(-1, 132, 0));
+            gap(list, 12);
+        }
+        gap(list, 12);
         row(list, Lang.t("อากาศบนถนน", "Weather on the road"), Lang.t("ตามจริง: ใช้อากาศตรงที่รถอยู่", "Real: the weather where the car is"), segments("roadAir", AUTO, false, AUTO, Lang.t("ตามจริง", "Real"), "dry", Lang.t("แห้ง", "Dry"), "wet", Lang.t("เปียก", "Wet"), "rain", Lang.t("ฝน", "Rain"), "storm", Lang.t("พายุ", "Storm"), "fog", Lang.t("หมอก", "Fog")), -2, 66);
         row(list, Lang.t("เวลาบนถนน", "Time on the road"), Lang.t("ตามจริง: แสงเปลี่ยนตามนาฬิกา", "Real: the light follows the clock"), segments("roadTime", AUTO, false, AUTO, Lang.t("ตามจริง", "Real"), "6.4", Lang.t("เช้า", "Dawn"), "12", Lang.t("เที่ยง", "Noon"), "17.6", Lang.t("เย็น", "Evening"), "21", Lang.t("กลางคืน", "Night")), -2, 66);
         row(list, Lang.t("ฟ้ากลางคืน", "Night sky"), Lang.t("ฉากหลังตอนกลางคืนที่ฝนไม่ตก", "What you see on a clear night"), segments("nightSky", "city", false, "city", Lang.t("เมือง", "City"), "stars", Lang.t("ดาว", "Stars"), "moon", Lang.t("พระจันทร์", "Moon")), -2, 66);
         row(list, Lang.t("พื้นหลังเคลื่อนไหว", "Moving background"), Lang.t("รถจอด ถนนจะหยุดเองเสมอ", "The road always stops when the car stops"), motion(), -2, 66);
+    }
+
+    private View carChoice(String id, String name, String art, String chosen) {
+        boolean on = id.equals(chosen);
+        LinearLayout chip = box(true);
+        chip.setGravity(Gravity.CENTER);
+        ImageView pic = new ImageView(this);
+        pic.setImageBitmap(thumb(art));
+        chip.addView(pic, size(-1, 0, 1));
+        TextView title = text(name, 19, on ? look.onAccent : look.ink, on);
+        title.setGravity(Gravity.CENTER);
+        chip.addView(title, size(-1, -2, 0));
+        chip.setPadding(px(8), px(8), px(8), px(10));
+        press(chip, on ? look.accent : look.soft, 24, v -> set("car", id));
+        chip.setSelected(on);
+        chip.setContentDescription(name);
+        return chip;
     }
 
     /** The driver's own colour: the car as it will look, and three sliders. */
@@ -2196,7 +2216,7 @@ public class MainActivity extends Activity {
 
     /** The chosen car in any colour, at once. */
     private final class PaintView extends View {
-        private final String car = prefs.getString("car", "civic");
+        private final String car = prefs.getString("car", Xpander.DEFAULT);
         private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
         private int[] white, black, mixed;
         private Bitmap pic;
@@ -2477,7 +2497,7 @@ public class MainActivity extends Activity {
     }
 
     private View slotView(String id, int iconSize, int textSize, int color) {
-        if (CAR_SETTINGS.equals(id)) return cell(symbol(R.drawable.ic_car, color), true, Lang.t("ตั้งค่ารถ", "Car settings"), iconSize, textSize, color);
+        if (CAR_SETTINGS.equals(id)) return cell(symbol(R.drawable.ic_car, color), true, Lang.t("ตั้งค่ากล่อง", "Box settings"), iconSize, textSize, color);
         if (OWN_SETTINGS.equals(id)) return cell(symbol(R.drawable.ic_settings, color), true, Lang.t("ตั้งค่า", "Settings"), iconSize, textSize, color);
         if (SPLIT_APPS.equals(id)) return cell(symbol(R.drawable.ic_split, color), true, Lang.t("แบ่งจอ", "Split screen"), iconSize, textSize, color);
         App a = find(id);
@@ -2488,7 +2508,7 @@ public class MainActivity extends Activity {
     private void openSlot(String id, int n) {
         App a = find(id);
         if (OWN_SETTINGS.equals(id)) go(SETTINGS);
-        else if (CAR_SETTINGS.equals(id)) openCarSettings();
+        else if (CAR_SETTINGS.equals(id)) openBoxSettings();
         else if (SPLIT_APPS.equals(id)) openSplit();
         else if (a != null) launch(a.component);
         else { slot = n; section = "apps"; go(SETTINGS); }
@@ -2602,7 +2622,7 @@ public class MainActivity extends Activity {
                 || getPackageManager().hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT);
     }
 
-    private boolean canDock() { return windowsAllowed() && !mapFails && prefs.getBoolean("embed", true); }
+    private boolean canDock() { return windowsAllowed() && !mapFails && prefs.getBoolean("embed", false); }
 
     private void stopDocking() {
         mapFails = true;
@@ -2796,16 +2816,13 @@ public class MainActivity extends Activity {
         startActivity(new Intent(this, MainActivity.class).putExtra("stay", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
-    /** Prefers the unit maker's settings app, which has the car options, over plain Android settings. */
-    private void openCarSettings() {
-        Intent unit = new Intent("com.spd.action.settingui"); // The Q11's own settings app.
-        if (getPackageManager().resolveActivity(unit, 0) != null) { open(unit); return; }
-        for (App a : apps) {
-            String s = a.label.toLowerCase(Locale.ROOT);
-            if ((s.contains("setting") || s.contains("ตั้งค่า")) && !a.component.getPackageName().equals("com.android.settings")) { launch(a.component); return; }
-        }
-        open(new Intent(Settings.ACTION_SETTINGS));
+    private boolean isDefaultHome() {
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        ResolveInfo result = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        return result != null && getPackageName().equals(result.activityInfo.packageName);
     }
+
+    private void openBoxSettings() { open(new Intent(Settings.ACTION_SETTINGS)); }
 
     private Intent appDetails() { return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)); }
 

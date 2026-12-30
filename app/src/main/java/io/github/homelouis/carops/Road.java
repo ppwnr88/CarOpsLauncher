@@ -10,7 +10,6 @@ import android.opengl.GLES30;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -177,12 +176,17 @@ final class Road {
             if (one < 0 || sky[i] > sky[one]) { two = one; one = i; } else if (two < 0 || sky[i] > sky[two]) two = i;
         }
         Gl.Picture asphalt = gl.picture("road.jpg", Gl.REPEAT, Gl.REPEAT), bumps = gl.picture("normal.jpg", Gl.REPEAT, Gl.REPEAT);
-        Gl.Picture body = gl.picture(car + "-" + colour + ".webp", Gl.CLAMP, Gl.CLAMP), lights = gl.picture(car + "-lights.webp", Gl.CLAMP, Gl.CLAMP);
+        Xpander model = Xpander.find(car);
+        String bodyFile = carBodyFile(model);
+        String lightsFile = car + "-lights.webp";
+        Gl.Picture body = gl.picture(bodyFile, Gl.CLAMP, Gl.CLAMP);
+        if (model == null) gl.picture(lightsFile, Gl.CLAMP, Gl.CLAMP);
         for (String p : PLANTS) gl.picture(p, Gl.CLAMP, Gl.CLAMP);
         if (one < 0 || asphalt == null || bumps == null) return false;
         if (body != null) {
-            Set<String> keep = new HashSet<>(List.of(car + "-" + colour + ".webp", car + "-lights.webp"));
+            Set<String> keep = Set.of(bodyFile, lightsFile);
             for (String c : LiveView.CARS) gl.keepOnly(c + "-", keep);
+            gl.keepOnly("xpander_", keep);
         }
         if (two < 0) two = one;
         if (thrifty) for (int i = 0; i < sky.length; i++) if (sky[i] < .004f) gl.keepOnly(SKIES[i] + ".", Set.of());
@@ -222,10 +226,14 @@ final class Road {
 
     /** The car and what lies in front of it. Apart from the road, so that it can be drawn with every pixel of the screen. */
     void drawCar() {
-        Gl.Picture body = gl.picture(car + "-" + colour + ".webp", Gl.CLAMP, Gl.CLAMP), lights = gl.picture(car + "-lights.webp", Gl.CLAMP, Gl.CLAMP);
+        Xpander model = Xpander.find(car);
+        String bodyFile = carBodyFile(model);
+        String lightsFile = car + "-lights.webp";
+        Gl.Picture body = gl.picture(bodyFile, Gl.CLAMP, Gl.CLAMP);
+        Gl.Picture lights = model == null ? gl.picture(lightsFile, Gl.CLAMP, Gl.CLAMP) : null;
         GLES30.glEnable(GLES30.GL_BLEND);
         GLES30.glUseProgram(quad.id);
-        if (body != null) drawCar(body, lights);
+        if (body != null) drawCar(body, lights, model);
         if (sunUp * sunLow > .05f && sunY < 330) {
             float[][] flares = {{.55f, 34, .05f}, {.9f, 16, .09f}, {1.35f, 58, .035f}, {1.7f, 24, .06f}};
             for (float[] f : flares) round(sunX + (640 - sunX) * f[0] * 1.6f, sunY + (420 - sunY) * f[0], f[1], sun, f[2] * sunUp * sunLow);
@@ -296,17 +304,27 @@ final class Road {
         }
     }
 
-    private void drawCar(Gl.Picture body, Gl.Picture lights) {
+    private String carBodyFile(Xpander model) {
+        return model == null ? car + "-" + colour + ".webp" : model.art + ".webp";
+    }
+
+    private void drawCar(Gl.Picture body, Gl.Picture lights, Xpander model) {
         float at = Math.max(0, Math.min(12, 6 + bend / BEND * 6));
         int n = Math.min(11, (int) at);
         float run = Math.min(1, v / 90), x = CAR_X + bend * 700, y = CAR_Y + (float) (Math.sin(t * 9.1) * Math.sin(t * 3.7)) * .7f * run;
         put(1, x + CAR_W * .12f, 575, CAR_W * .76f, 150, (.34f + .5f * brake) * Math.max(.12f, 1 - amb[1]), .03f, .015f, 1);
-        Gl.bind(1, body);
+        float pale = model == null ? CarPaint.pale(colour) : 0;
+        float g = carGain * (1 - .28f * pale * in01(carGain - .9f)) + flash * .7f;
+        float low = sunUp * sunLow * (.45f - .25f * pale);
         Gl.bind(0, body);
+        if (model != null) {
+            put(0, x, y, CAR_W, CAR_H, tint[0] * g + low * sun[0], tint[1] * g + low * sun[1], tint[2] * g + low * sun[2], 1);
+            return;
+        }
+        Gl.bind(1, body);
         GLES30.glUniform2f(quad.at("f"), n, at - n);
         float[] turned = TURNED[Math.max(0, LiveView.CARS.indexOf(car))];
         GLES30.glUniform3f(quad.at("k"), turned[0] / 600, turned[1] / 600, turned[2] / 780);
-        float pale = CarPaint.pale(colour), g = carGain * (1 - .28f * pale * in01(carGain - .9f)) + flash * .7f, low = sunUp * sunLow * (.45f - .25f * pale);
         put(3, x, y, CAR_W, CAR_H, tint[0] * g + low * sun[0], tint[1] * g + low * sun[1], tint[2] * g + low * sun[2], 1);
         if (lights == null || brake < .01f) return;
         Gl.bind(1, lights);
