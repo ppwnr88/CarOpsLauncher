@@ -318,7 +318,12 @@ final class Road {
         float low = sunUp * sunLow * (.45f - .25f * pale);
         Gl.bind(0, body);
         if (model != null) {
-            put(0, x, y, CAR_W, CAR_H, tint[0] * g + low * sun[0], tint[1] * g + low * sun[1], tint[2] * g + low * sun[2], 1);
+            float w = CAR_W * 1.12f, h = CAR_H * 1.12f;
+            float center = x + CAR_W / 2, ground = y + CAR_H * .80f; // The sprite's tires reach 80% of its height.
+            put(7, center - w * .33f, ground - h * .105f, w * .66f, h * .21f, 0, 0, 0, .75f);
+            put(7, center - w * .24f, ground - h * .03f, w * .09f, h * .06f, 0, 0, 0, .8f);
+            put(7, center + w * .15f, ground - h * .03f, w * .09f, h * .06f, 0, 0, 0, .8f);
+            put(0, center - w / 2, ground - h * .80f, w, h, tint[0] * g + low * sun[0], tint[1] * g + low * sun[1], tint[2] * g + low * sun[2], 1);
             return;
         }
         Gl.bind(1, body);
